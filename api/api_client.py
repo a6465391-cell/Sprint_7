@@ -38,12 +38,13 @@ class APIClient:
         response = self.session.post(f"{self.base_url}/orders", json=payload)
         return response
 
+   # api/api_client.py
+
     @allure.step("Отмена заказа")
     def cancel_order(self, track):
-        response = self.session.put(
-            f"{self.base_url}/orders/cancel",
-            data={"track": track}
-        )
+        url = f"{self.base_url}/orders/cancel"
+        params = {"track": track}  # <-- ключ: передаём в параметрахy
+        response = self.session.delete(url, params=params)
         return response
 
 
