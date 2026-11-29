@@ -1,7 +1,6 @@
 import requests
 import allure
 
-
 class APIClient:
     def __init__(self, base_url="https://qa-scooter.praktikum-services.ru/api/v1"):
         self.base_url = base_url
@@ -9,7 +8,7 @@ class APIClient:
 
     @allure.step("Создание курьера")
     def create_courier(self, payload):
-        response = self.session.post(f"{self.base_url}/courier", data=payload)
+        response = self.session.post(f"{self.base_url}/courier", json=payload)
         return response
 
     @allure.step("Авторизация курьера")
@@ -32,21 +31,16 @@ class APIClient:
         response = self.session.delete(f"{self.base_url}/courier/{courier_id}")
         return response
 
-
     @allure.step("Создание заказа")
     def create_order(self, payload):
         response = self.session.post(f"{self.base_url}/orders", json=payload)
         return response
 
-   # api/api_client.py
-
     @allure.step("Отмена заказа")
     def cancel_order(self, track):
         url = f"{self.base_url}/orders/cancel"
-        params = {"track": track}  # <-- ключ: передаём в параметрахy
-        response = self.session.delete(url, params=params)
+        response = self.session.put(url, params={"track": track})
         return response
-
 
     @allure.step("Получение списка заказов")
     def get_orders(self, limit=10, page=0, **filters):
