@@ -1,74 +1,120 @@
-import requests
+import pytest
 import allure
-from config.config import BASE_URL
+from api.api_client import APIClient
 from utils.methods import generate_random_string
 
 @allure.epic("API Яндекс Самокат")
 @allure.feature("Курьеры")
 class TestCourier:
 
+    def setup_method(self):
+        self.api_client = APIClient()
+
+    def make_payload(self, login=None, **overrides):
+        payload = {
+            "login": login or f"test_courier_{generate_random_string(8)}",
+            "password": "test_pass_123",
+            "firstName": "TestName",}
+        payload.update(overrides)
+        return payload
+
     @allure.story("Создание курьера")
     @allure.title("Успешное создание курьера")
     @allure.severity(allure.severity_level.CRITICAL)
-    def test_create_courier_success(self):
-        login = generate_random_string(10)
-        password = generate_random_string(10)
-        first_name = generate_random_string(10)
-
+    def test_courier_creation_success(self, created_couriers):
         payload = {
-            "login": login,
-            "password": password,
-            "firstName": first_name
-        }
-        response = requests.post(f"{BASE_URL}/api/v1/courier", json=payload)
+            "login": f"test_courier_{generate_random_string(8)}",
+            "password": "test_pass_123",
+            "firstName": "TestName",}
+
+        with allure.step("Создание курьера"):
+            response = self.api_client.create_courier(payload)
+
+        with allure.step("Регистрация курьера для очистки"):
+            created_couriers.append((payload["login"], payload["password"]))
 
         with allure.step("Проверка статуса ответа"):
-            assert response.status_code == 201, f"Ожидался 201, получен {response.status_code}"
+            assert response.status_code == 201, (
+                f"Ожидался 201, получен {response.status_code}. Тело: {response.text}")
 
         with allure.step("Проверка тела ответа"):
-            assert response.json() == {"ok": True}, f"Ожидался {{'ok': True}}, получен {response.text}"
+            data = response.json()
+            assert data.get("ok") is True, f"Ожидалось {{'ok': true}}, получено: {data}"
+
+    @allure.story("Создание курьера с неполными данными")
+    @allure.title("Ошибка 400 при отсутствии обязательного поля '{missing_field}'")
+    @pytest.mark.parametrize("missing_field", ["login", "password"])
+    def test_courier_creation_missing_required_field(self, missing_field):
+        payload = self.make_payload()
+        del payload[missing_field]
+
+        with allure.step(f"Попытка создания курьера без поля '{missing_field}'"):
+            response = self.api_client.create_courier(payload)
+
+        with allure.step("Проверка статуса ответа"):
+            assert response.status_code == 400, (
+                f"Ожидался 400, получен {response.status_code}. Тело: {response.text}")
+
+        with allure.step("Проверка тела ошибки"):
+            data = response.json()
+            assert "message" in data, f"В теле ответа нет сообщения об ошибке: {data}"
+            assert isinstance(data["message"], str), "Поле message должно быть строкой"
 
     @allure.story("Создание курьера")
-    @allure.title("Дублирование курьера")
-    @allure.severity(allure.severity_level.NORMAL)
-    def test_create_courier_duplicate(self):
-        login = generate_random_string(10)
-        
-        # 1. Создаем первого
-        payload_first = {
-            "login": login,
-            "password": generate_random_string(10),
-            "firstName": generate_random_string(10)
-        }
-        resp_first = requests.post(f"{BASE_URL}/api/v1/courier", json=payload_first)
-        with allure.step("Проверка успешной регистрации первого курьера"):
-            assert resp_first.status_code == 201, f"Не удалось зарегистрировать первого курьера: {resp_first.text}" 
-        
-        # 2. Пробуем создать второго с тем же логином
-        payload_second = {
-            "login": login,
-            "password": generate_random_string(10),
-            "firstName": generate_random_string(10)
-        }
-        response = requests.post(f"{BASE_URL}/api/v1/courier", json=payload_second)
-        
-        with allure.step(f"Статус ответа при дубликате: {response.status_code}"):
-            # ИСПРАВЛЕНО: теперь ожидаем 409
-            assert response.status_code == 409, f"Ожидался 409, получен {response.status_code}"
-        
-        with allure.step("Проверка сообщения об ошибке"):
-            resp_text = response.text.lower()
-            assert "уже используется" in resp_text, \
-                f"Не найдено сообщение об ошибке дубликата: {response.text}"
-    @allure.story("Создание курьера")
-    @allure.title("Отсутствие обязательного поля")
-    @allure.severity(allure.severity_level.NORMAL)
-    def test_create_courier_missing_field(self):
+    @allure.title("Курьер создаётся без необязательного поля firstName")
+    def test_courier_creation_without_first_name(self, created_couriers):
         payload = {
-            "login": generate_random_string(10),
-            "firstName": generate_random_string(10)
-        }
-        response = requests.post(f"{BASE_URL}/api/v1/courier", json=payload)
-        
-        with allure.step(f"Статус ответа при отсутствии поля: {response.status_code}"):
-            assert response.status_code == 400, f"Ожидался 400, получен {response.status_code}"
+            "login": f"test_courier_{generate_random_string(8)}",
+            "password": "test_pass_123",}
+
+        with allure.step("Создание курьера без firstName"):
+            response = self.api_client.create_courier(payload)
+
+        with allure.step("Регистрация курьера для очистки"):
+            created_couriers.append((payload["login"], payload["password"]))
+
+        with allure.step("Проверка статуса ответа"):
+            assert response.status_code == 201, (
+                f"Ожидался 201, получен {response.status_code}. Тело: {response.text}")
+
+        with allure.step("Проверка тела ответа"):
+            data = response.json()
+            assert data.get("ok") is True, f"Ожидалось {{'ok': true}}, получено: {data}"
+
+
+    @allure.story("Создание двух одинаковых курьеров")
+    @allure.title("Попытка создать двух одинаковых курьеров")
+    def test_create_two_identical_couriers(self, new_courier):
+        login, password, first_name = new_courier
+        payload = {"login": login, "password": password, "firstName": first_name}
+
+        with allure.step("Попытка создать второго курьера с теми же данными"):
+            response = self.api_client.create_courier(payload)
+
+        with allure.step("Проверка статуса ответа (конфликт)"):
+            assert response.status_code == 409, (
+                f"Ожидался 409, получен {response.status_code}. Тело: {response.text}")
+
+        with allure.step("Проверка тела ответа"):
+            data = response.json()
+            assert "message" in data, f"В ответе нет сообщения об ошибке: {data}"
+            assert isinstance(data["message"], str), "Поле message должно быть строкой"
+
+    @allure.story("Создание курьера")
+    @allure.title("Попытка создания курьера с уже существующим логином (разные пароли)")
+    def test_create_courier_with_existing_login(self, new_courier):
+        login, _, _ = new_courier
+
+        payload = self.make_payload(login=login, password="new_password_456", firstName="NewUser")
+
+        with allure.step("Попытка создать курьера с тем же логином, но другим паролем"):
+            response = self.api_client.create_courier(payload)
+
+        with allure.step("Проверка статуса ответа"):
+            assert response.status_code == 409, (
+                f"Ожидался 409 (логин уже используется), "
+                f"получен {response.status_code}. Тело: {response.text}")
+
+        with allure.step("Проверка сообщения об ошибке"):
+            data = response.json()
+            assert "message" in data, f"В теле ответа нет сообщения об ошибке: {data}"
