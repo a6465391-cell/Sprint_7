@@ -20,26 +20,26 @@ class TestCourier:
 
     @allure.story("Создание курьера")
     @allure.title("Успешное создание курьера")
-    def test_courier_creation_success(self):
-        payload = self.make_payload()
+    @allure.severity(allure.severity_level.CRITICAL)
+    def test_courier_creation_success(self, created_couriers):
+        payload = {
+            "login": f"test_courier_{generate_random_string(8)}",
+            "password": "test_pass_123",
+            "firstName": "TestName",}
 
-        try:
-            with allure.step("Создание курьера"):
-                response = self.api_client.create_courier(payload)
+        with allure.step("Создание курьера"):
+            response = self.api_client.create_courier(payload)
 
-            with allure.step("Проверка статуса ответа"):
-                assert response.status_code == 201, (
-                    f"Ожидался 201, получен {response.status_code}. Тело: {response.text}")
+        with allure.step("Регистрация курьера для очистки"):
+            created_couriers.append((payload["login"], payload["password"]))
 
-            with allure.step("Проверка тела ответа"):
-                data = response.json()
-                assert data == {"ok": True}, f"Ожидался {{'ok': True}}, получен {data}"
-        finally:
-            with allure.step("Очистка: удаление курьера"):
-                courier_id = self.api_client.get_courier_id(
-                    payload["login"], payload["password"])
-                if courier_id:
-                    self.api_client.delete_courier(courier_id)
+        with allure.step("Проверка статуса ответа"):
+            assert response.status_code == 201, (
+                f"Ожидался 201, получен {response.status_code}. Тело: {response.text}")
+
+        with allure.step("Проверка тела ответа"):
+            data = response.json()
+            assert data.get("ok") is True, f"Ожидалось {{'ok': true}}, получено: {data}"
 
     @allure.story("Создание курьера с неполными данными")
     @allure.title("Ошибка 400 при отсутствии обязательного поля '{missing_field}'")
@@ -61,28 +61,26 @@ class TestCourier:
             assert isinstance(data["message"], str), "Поле message должно быть строкой"
 
     @allure.story("Создание курьера")
-    @allure.title("Создание курьера без first_name (поле необязательно)")
-    def test_courier_creation_without_first_name(self):
-        payload = self.make_payload()
-        del payload["firstName"]
+    @allure.title("Курьер создаётся без необязательного поля firstName")
+    def test_courier_creation_without_first_name(self, created_couriers):
+        payload = {
+            "login": f"test_courier_{generate_random_string(8)}",
+            "password": "test_pass_123",}
 
-        try:
-            with allure.step("Создание курьера без поля first_name"):
-                response = self.api_client.create_courier(payload)
+        with allure.step("Создание курьера без firstName"):
+            response = self.api_client.create_courier(payload)
 
-            with allure.step("Проверка статуса ответа"):
-                assert response.status_code == 201, (
-                    f"Ожидался 201, получен {response.status_code}. Тело: {response.text}")
+        with allure.step("Регистрация курьера для очистки"):
+            created_couriers.append((payload["login"], payload["password"]))
 
-            with allure.step("Проверка тела ответа"):
-                data = response.json()
-                assert data == {"ok": True}, f"Ожидался {{'ok': True}}, получен {data}"
-        finally:
-            with allure.step("Очистка: удаление курьера"):
-                courier_id = self.api_client.get_courier_id(
-                    payload["login"], payload["password"])
-                if courier_id:
-                    self.api_client.delete_courier(courier_id)
+        with allure.step("Проверка статуса ответа"):
+            assert response.status_code == 201, (
+                f"Ожидался 201, получен {response.status_code}. Тело: {response.text}")
+
+        with allure.step("Проверка тела ответа"):
+            data = response.json()
+            assert data.get("ok") is True, f"Ожидалось {{'ok': true}}, получено: {data}"
+
 
     @allure.story("Создание двух одинаковых курьеров")
     @allure.title("Попытка создать двух одинаковых курьеров")

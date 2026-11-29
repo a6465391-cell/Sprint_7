@@ -44,6 +44,17 @@ def new_courier(api_client):
                 attachment_type=allure.attachment_type.TEXT,)
 
 @pytest.fixture
+def created_couriers(api_client):
+    created = []
+    yield created
+
+    for login, password in created:
+        with allure.step(f"Очистка: удаление курьера '{login}'"):
+            courier_id = api_client.get_courier_id(login, password)
+            if courier_id:
+                api_client.delete_courier(courier_id)
+
+@pytest.fixture
 def created_order(api_client):
 
     order = {}
